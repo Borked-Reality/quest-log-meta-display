@@ -12,6 +12,9 @@ gold, loot, streaks) on the **Meta Ray-Ban Display** glasses. It's a
 wearable spin-off of a VR app, so it should be glanceable and lightweight,
 not a dashboard.
 
+`birddex/` is a separate app with its own README. The rules below are for Quest Log
+and don't apply there (it uses ES modules and a web worker).
+
 ## Hard rules
 
 1. **Plain HTML/CSS/JS only.** No frameworks, no npm, no bundler, no build

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Birddex</title>
+<meta name="description" content="Names birds by their song, collects them, and shows them on your glasses.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0f3b2c">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="favicon.png">
+<link rel="manifest" href="listen.webmanifest">
+<link rel="stylesheet" href="listen.css">
+</head>
+<body>
+<header><h1 id="title">Sound ID</h1><p id="tally"></p></header>
+<main>
+  <section id="v-sound">
+    <div class="ear">
+      <canvas id="level" width="720" height="300" aria-hidden="true"></canvas>
+      <p id="status" role="status">Tap the button, then hold your phone out or keep it in a chest pocket with the mic uncovered.</p>
+      <progress id="load" max="100" value="0" hidden></progress>
+      <p id="mic" class="small"></p>
+    </div>
+    <ul id="walk" class="list"></ul>
+    <div id="past"><h2>My recordings</h2><p id="pastnote" class="small">Recordings are saved here when you stop. They stay on this phone.</p><ul id="sessions" class="list"></ul></div>
+    <div class="bar"><button id="pocket" hidden>Pocket mode</button><button id="go" class="main" disabled>Start listening</button></div>
+  </section>
+  <section id="v-explore" hidden>
+    <p class="row"><input id="find" type="search" placeholder="Search birds" aria-label="Search birds" autocomplete="off">
+      <select id="sort" aria-label="Sort"><option value="likely">Most likely</option><option value="name">A to Z</option></select></p>
+    <p class="row chips"><button id="todo" aria-pressed="false">Not found yet</button><button id="near">Update my location</button></p>
+    <p id="explorenote" class="small"></p><ul id="explore" class="list"></ul>
+  </section>
+  <section id="v-dex" hidden><p id="dexnote" class="small"></p><ul id="dex" class="tiles"></ul></section>
+  <section id="v-glasses" hidden>
+    <p id="linkstate"></p>
+    <p class="row"><a id="add" class="button main" href="#">Add to my glasses</a><button id="copy">Copy glasses link</button></p>
+    <p class="small">Add to my glasses opens the Meta AI app. Bird names go to your glasses through ntfy.sh, encrypted on this phone first. Sound never leaves the phone. The link holds the key, so keep it to yourself.</p>
+    <p class="small">Add this page to your home screen before you start collecting. Some phones clear a website's saved data after a week without a visit.</p>
+    <p class="small">Bird recognition: <a href="https://birdnet.cornell.edu/">BirdNET</a> by the Cornell Lab of Ornithology and Chemnitz University of Technology. It can be wrong, so treat a rare bird as a hint until you see it. Birddex is not Merlin and is not made by the Cornell Lab.</p>
+  </section>
+</main>
+<nav aria-label="Main">
+  <button data-v="sound" aria-current="page"><svg viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg>Sound ID</button>
+  <button data-v="explore"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/></svg>Explore</button>
+  <button data-v="dex"><svg viewBox="0 0 24 24"><path d="M4 5h7v14H4zM13 5h7v14h-7z"/></svg>Birddex</button>
+  <button data-v="glasses"><svg viewBox="0 0 24 24"><circle cx="6.5" cy="13" r="4"/><circle cx="17.5" cy="13" r="4"/><path d="M10.5 12h3"/></svg>Glasses</button>
+</nav>
+<dialog id="sheet" aria-label="Details"><button id="shut" aria-label="Close">✕</button><div id="body"></div></dialog>
+<div id="dark" hidden><p id="darkname">Listening…</p><p class="small">Hold anywhere for 1 second to unlock</p></div>
+<script src="js/link.js"></script>
+<script src="js/birds.js"></script>
+<script src="js/spectrum.js"></script>
+<script type="module" src="js/listen.js"></script>
+</body>
+</html>

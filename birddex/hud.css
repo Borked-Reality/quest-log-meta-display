@@ -1,0 +1,71 @@
+/* Birddex HUD for Meta Ray-Ban Display. The display adds light: black is see-through. */
+@font-face{font-family:"Chakra Petch";font-weight:700;src:url(fonts/chakra-petch-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:Figtree;font-weight:600;src:url(fonts/figtree-latin-600-normal.woff2) format("woff2")}
+#hud{--ink:#fff;--dim:#a9bfb4;--hot:#ff5a4a;--r0:#7fe0a8;--r1:#5cc8ff;--r2:#ffd23f;--r3:#ff6fc0;--r:var(--dim);
+  width:600px;height:600px;padding:40px 44px 36px;display:flex;flex-direction:column;background:#000;color:var(--ink);
+  font:600 22px/1.3 Figtree,system-ui,sans-serif;overflow:hidden;position:relative}
+:where(#hud,#hud *){box-sizing:border-box;margin:0}
+#hud .lost{opacity:.65}
+#hud header,#hud footer{display:flex;justify-content:space-between;gap:16px;flex:none;color:var(--dim);font-size:20px;white-space:nowrap}
+#clock{color:var(--ink)}
+#fresh.old{color:#ffd23f}
+#view{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center}
+#hud h1,#hud .no{font-family:"Chakra Petch",sans-serif;font-weight:700;line-height:1.05}
+#hud svg{display:block}
+.r0{--r:var(--r0)!important}.r1{--r:var(--r1)!important}.r2{--r:var(--r2)!important}.r3{--r:var(--r3)!important}
+.clip1,.clip2{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.clip1{-webkit-line-clamp:1}.clip2{-webkit-line-clamp:2}
+
+.lead{display:flex;align-items:center;gap:22px}
+.pic{flex:none;width:318px;height:212px;border-radius:18px;border:4px solid var(--r);display:grid;place-items:center;overflow:hidden;position:relative}
+.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+img.lost{filter:grayscale(1) brightness(.5)}
+.lead .no{color:var(--r);font-size:28px}
+.lead .rare{color:var(--r);margin-top:6px}
+.name{font-size:42px;margin-top:16px!important}
+.sci{color:var(--dim)}
+.meter{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin-top:10px;font-size:20px;color:var(--dim)}
+.meter i{width:110px;height:8px;border-radius:4px;border:1px solid var(--r);overflow:hidden}
+.meter u{display:block;height:100%;background:var(--r)}
+.also{margin-top:16px;display:flex;flex-direction:column;gap:8px}
+.also div{display:flex;align-items:center;gap:14px;font-size:24px}
+.also span{margin-left:auto;color:var(--dim);font-size:20px;flex:none}
+.credit{font-size:16px!important}
+
+.new .pic{animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+#hud .flag{color:#000;background:var(--hot);display:inline-block;padding:4px 10px;border-radius:6px;font-size:24px;margin-bottom:8px;white-space:nowrap}
+@keyframes pop{from{transform:scale(.3)}}
+
+.idle{text-align:center;display:flex;flex-direction:column;align-items:center}
+.idle h1{font-size:44px;margin:18px 0 8px}
+.idle p{color:var(--dim);font-size:24px;max-width:460px}
+.wave{display:flex;gap:7px;height:60px;align-items:center}
+.wave i{width:7px;height:100%;border-radius:4px;background:var(--r0);animation:wave 1.6s ease-in-out infinite;animation-delay:calc(var(--i)*-.23s)}
+@keyframes wave{0%,100%{transform:scaleY(.15)}50%{transform:scaleY(1)}}
+
+.tally{display:flex;align-items:baseline;gap:12px;margin-bottom:16px}
+.tally h1{font-size:40px}
+.tally span{color:var(--dim)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.cell{height:178px;border:2px solid #24332c;border-radius:14px;padding:0 0 8px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;font-size:20px;line-height:1.1}
+.cell.lostc{color:var(--dim)}
+.cell.on{border:4px solid var(--ink)}
+.cell span{padding:0 4px}
+.cell .p{width:100%;height:108px;overflow:hidden;position:relative;display:grid;place-items:center}
+.cell .p img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+@media(prefers-reduced-motion:reduce){#hud *{animation:none!important}}
+.name.long{font-size:32px}
+.mini{flex:none;width:63px;height:42px;border-radius:7px;overflow:hidden;position:relative;display:grid;place-items:center}
+.mini img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+/* Live screen: the last call's sound picture, then the birds, like a sound ID app */
+.call{display:block;width:512px;border-bottom:2px solid #2c4a3c}
+.new .call{margin-top:18px}
+.heard{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.heard>div{display:flex;align-items:center;gap:16px;padding:6px 12px 6px 6px;border:3px solid transparent;border-radius:14px}
+.heard .mini{width:96px;height:64px}
+.heard .top .mini{width:126px;height:84px}
+.heard b{font-size:26px;line-height:1.15}.heard .top b{font-size:32px}
+.heard em{font-style:normal;font-size:20px;color:var(--r)}
+.heard span{margin-left:auto;flex:none;font-size:20px;color:var(--dim)}
+.heard .sing{border-color:#ffd23f}
+#hud .dot{display:inline-block;width:18px;height:18px;margin-left:10px}
