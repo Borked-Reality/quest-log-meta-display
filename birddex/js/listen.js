@@ -1,4 +1,4 @@
-/* Birddex on the phone: listens, names birds with BirdNET, keeps the collection, feeds the glasses. */
+/* BirdAR on the phone: listens, names birds with BirdNET, keeps the collection, feeds the glasses. */
 import { detector } from './birdnet/detector.js';
 import { v3 } from './birdnet/v3-service.js';
 import { sessions } from './store.js';
@@ -7,7 +7,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const L = window.BirdLink, Birds = window.Birds;
 const SAVE = "birddex.v1", LINK = "birddex-link", PLACE = "birddex-place";
-const CATCH = 0.5;               // how sure BirdNET must be before a bird goes in the Birddex
+const CATCH = 0.5;               // how sure BirdNET must be before a bird goes in the collection
 const AGAIN_S = 600;             // hearing the same bird after this long counts as another time
 const LOCAL = 0.03;              // the location model's score from which a bird counts as local
 const SEND_GAP = 4000, REPEAT_GAP = 90000;
@@ -31,7 +31,7 @@ const pic = (sci, name, got, size) => `<span class="p">${Birds.svg(name, size, g
 const dots = r => Birds.dot(r ?? -1);
 /* One bird in a list, as a button that opens `act`. */
 const row = (sci, name, rar, sub, act, got = true) => `<li data-sci="${esc(sci)}"><button data-open="${esc(act)}">${pic(sci, name, got, 70)}
-  <span class="t"><b>${esc(name)}${dots(rar)}</b><span class="small">${esc(sub)}</span></span>${mine[sci] ? `<span class="got" aria-label="In your Birddex">✓</span>` : ""}</button></li>`;
+  <span class="t"><b>${esc(name)}${dots(rar)}</b><span class="small">${esc(sub)}</span></span>${mine[sci] ? `<span class="got" aria-label="In your birds">✓</span>` : ""}</button></li>`;
 let walkHtml = "";
 function drawWalk() {
   const html = [...walk.entries()].sort((a, b) => b[1].start - a[1].start).map(([sci, w]) =>
@@ -62,11 +62,11 @@ for (const [id, ev] of [["find", "input"], ["sort", "change"]]) $(id).addEventLi
 $("todo").onclick = () => { $("todo").setAttribute("aria-pressed", $("todo").getAttribute("aria-pressed") !== "true"); drawExplore(); };
 $("near").onclick = async () => {
   $("near").disabled = true; $("explorenote").textContent = "Finding birds near you…";
-  try { if (await locate()) sendDex(); else $("explorenote").textContent = "Birddex needs your location for this. Allow it for this page, then try again."; }
+  try { if (await locate()) sendDex(); else $("explorenote").textContent = "BirdAR needs your location for this. Allow it for this page, then try again."; }
   catch (e) { console.error(e); $("explorenote").textContent = "Couldn't load the local bird list. Check your signal and try again."; }
   $("near").disabled = false;
 };
-const TITLES = { sound: "Sound ID", explore: "Explore birds", dex: "Your Birddex", glasses: "Glasses" };
+const TITLES = { sound: "Sound ID", explore: "Explore birds", dex: "Your birds", glasses: "Glasses" };
 function view(v) {
   for (const k in TITLES) $("v-" + k).hidden = k !== v;
   for (const b of document.querySelectorAll("nav button")) b.dataset.v === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
@@ -107,7 +107,7 @@ async function birdPage(sci) {
   const m = mine[sci], w = walk.get(sci), l = local.find(x => x.sci === sci), name = (m || w || l)?.name || sci, rar = l?.rar ?? w?.rar ?? m?.rar ?? -1, by = m?.by || l?.by;
   const id = sheet(`${pic(sci, name, true, 260).replace('class="p"', 'class="p hero"')}<h2>${esc(name)}</h2><p><i>${esc(sci)}</i></p>
     <p>${esc(Birds.RARITY[rar] || "Not expected here this week")}${dots(rar)}</p>
-    <p>${m ? `No. ${m.num} in your Birddex. First heard ${when(m.first)}. Heard ${m.n || 1} time${m.n > 1 ? "s" : ""}.` : "Not in your Birddex yet."}</p>
+    <p>${m ? `No. ${m.num} in your birds. First heard ${when(m.first)}. Heard ${m.n || 1} time${m.n > 1 ? "s" : ""}.` : "Not in your birds yet."}</p>
     <p class="row">${m ? `<button id="nope">Not this bird</button>` : w ? `<button id="yep" class="main">This is my bird</button>` : ""}</p>
     ${w?.call ? `<h3>The call you heard</h3><canvas id="callpic" width="640" height="180"></canvas>` : ""}
     <h3>Through the year</h3><div id="year"><p class="small">Loading…</p></div>
@@ -136,7 +136,7 @@ async function birdPage(sci) {
 }
 async function drawSessions() {
   let all = [];
-  try { all = await sessions.all(); } catch { $("pastnote").textContent = "This browser won't let Birddex save recordings. Your Birddex still works."; }
+  try { all = await sessions.all(); } catch { $("pastnote").textContent = "This browser won't let BirdAR save recordings. Your collection still works."; }
   $("sessions").innerHTML = all.map(s => `<li><button data-open="session:${s.id}"><span class="t"><b>${esc(new Date(s.id).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</b>
     <span class="small">${clock(s.secs)} · ${s.birds.length ? s.birds.map(b => esc(b.name)).join(", ") : "No birds"}</span></span></button></li>`).join("");
 }
@@ -262,11 +262,11 @@ async function sendDex() {
       if (id !== dexRun) return;                    // a newer list is on its way
       await post({ ...parts[i], i, n: parts.length });
     }
-  } catch { relay = "Couldn't send your Birddex to the glasses. It will try again next time you start."; drawLink(); }
+  } catch { relay = "Couldn't send your birds to the glasses. It will try again next time you start."; drawLink(); }
 }
-function drawLink() { $("linkstate").textContent = relay || "Add Birddex once, then open it from the apps on your glasses whenever you listen."; }
+function drawLink() { $("linkstate").textContent = relay || "Add BirdAR once, then open it from the apps on your glasses whenever you listen."; }
 const glassesUrl = () => new URL("./", location.href).href.split("#")[0] + `#t=${link.t}&k=${link.k}`;
-$("add").href = "fb-viewapp://web_app_deep_link?appName=Birddex&appUrl=" + encodeURIComponent(glassesUrl());
+$("add").href = "fb-viewapp://web_app_deep_link?appName=BirdAR&appUrl=" + encodeURIComponent(glassesUrl());
 $("copy").onclick = async () => {
   try { await navigator.clipboard.writeText(glassesUrl()); $("copy").textContent = "Copied"; } catch { $("copy").textContent = "Couldn't copy"; }
   setTimeout(() => { $("copy").textContent = "Copy glasses link"; }, 2500);
@@ -274,7 +274,7 @@ $("copy").onclick = async () => {
 
 $("ping").onclick = async () => {
   $("ping").disabled = true; relay = "Sending…"; drawLink();
-  try { relay = await post({ k: "hi", at: Date.now() / 1000 }) === "ok" ? "Sent. With Birddex open on your glasses, you should see \"Phone connected\" there." : "Today's message limit to the glasses is used up. Try again tomorrow."; }
+  try { relay = await post({ k: "hi", at: Date.now() / 1000 }) === "ok" ? "Sent. With BirdAR open on your glasses, you should see \"Phone connected\" there." : "Today's message limit to the glasses is used up. Try again tomorrow."; }
   catch (e) { relay = e.status === 429 ? "The message service is busy. Try again in a minute." : "Couldn't reach ntfy.sh, which carries birds to your glasses. Check your signal, then try again. Birds still count here."; }
   $("ping").disabled = false; drawLink();
 };
@@ -344,7 +344,7 @@ async function start() {
   } catch (e) {
     if (run !== me) return close(me);
     console.error(e);
-    return stop(e.name === "NotAllowedError" ? "Birddex needs your microphone to hear birds. Allow it for this page, then start again." : "Couldn't start listening. " + (e.message || ""));
+    return stop(e.name === "NotAllowedError" ? "BirdAR needs your microphone to hear birds. Allow it for this page, then start again." : "Couldn't start listening. " + (e.message || ""));
   }
   me.on = true; me.t0 = Date.now(); walk = new Map(); walkHtml = ""; skip.clear(); drawWalk();
   $("past").hidden = true; tapeOn(me);
@@ -360,7 +360,7 @@ function stop(why) {
   if (r) close(r);
   detector.stop(); lock?.release().catch(() => {}); lock = null;
   $("go").textContent = "Start listening"; $("pocket").hidden = true; $("dark").hidden = true; $("load").hidden = true;
-  status(why || "Stopped. Your Birddex is saved on this phone.");
+  status(why || "Stopped. Your birds are saved on this phone.");
   $("past").hidden = false;
   if (r?.on) { queueNow(true); keepSession(r); }
 }
@@ -380,7 +380,7 @@ async function keepSession(r) {
   await r.taped;
   if (secs < 5 || !r.bits.length) return;
   try { await sessions.put({ id: r.t0, secs, blob: new Blob(r.bits, { type: r.tape.mimeType }), birds }); await drawSessions(); }
-  catch { $("pastnote").textContent = "Couldn't save that recording. Your phone may be out of space. The birds are still in your Birddex."; }
+  catch { $("pastnote").textContent = "Couldn't save that recording. Your phone may be out of space. The birds are still in your collection."; }
 }
 async function keepAwake() { try { lock = await navigator.wakeLock.request("screen"); } catch { $("mic").textContent = "Your phone may lock the screen. That stops the listening, so set a longer screen timeout."; } }
 document.addEventListener("visibilitychange", () => {
@@ -391,28 +391,13 @@ document.addEventListener("visibilitychange", () => {
 /* The scrolling sound picture, newest on the right. Also keeps the last few seconds for the glasses. */
 let columns = [];
 function level(me) {
-  const c = $("level"), g = c.getContext("2d"), W = 4, R = 96, usual = new Float32Array(R), h = c.height / R;
-  let top = 20, warm = 0;
-  g.clearRect(0, 0, c.width, c.height); columns = [];
+  const roll = Spectrum.scroller($("level"), 4);
+  columns = [];
   me.hear = pcm => {                                       // about 23 times a second
     columns.push(Spectrum.levels(pcm, me.ctx.sampleRate, Spectrum.ROWS));
     if (columns.length > Spectrum.COLS) columns.shift();
     if (document.hidden || !$("dark").hidden) return;      // pocket mode: nothing to draw, save battery
-    const v = Spectrum.levels(pcm, me.ctx.sampleRate, R);
-    g.drawImage(c, -W, 0);
-    // Brightness follows how far a sound rises above what is usual at its pitch, scaled to the loudest recent sound
-    let peak = 0;
-    for (let r = 0; r < R; r++) {
-      if (!warm) usual[r] = v[r];
-      usual[r] += Math.min(6, v[r] - usual[r]) * (warm < 20 ? .2 : .03);
-      v[r] -= usual[r] + 3; if (v[r] > peak) peak = v[r];
-    }
-    warm++; top = Math.max(18, peak, top * .99);
-    for (let r = 0; r < R; r++) {
-      const [a, b, d] = Spectrum.SHADES[Math.min(15, Math.max(0, Math.round(v[r] / top * 15)))];
-      g.fillStyle = `rgb(${a},${b},${d})`;
-      g.fillRect(c.width - W, c.height - (r + 1) * h, W, h + 1);
-    }
+    roll(Spectrum.levels(pcm, me.ctx.sampleRate, 96));
   };
   me.glow = setInterval(glow, 1000);
 }

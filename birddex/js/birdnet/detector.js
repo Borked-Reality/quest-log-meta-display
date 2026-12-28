@@ -52,6 +52,7 @@ class Detector {
     this.loading = null;
     this.geoLoading = null;
     this.geoPool = null;
+    this.birdsOnly = false;    // load() leaves the geomodel out (the glasses run it before, on its own)
   }
 
   _setStatus(status) {
@@ -85,6 +86,7 @@ class Detector {
       })();
       const run = this.loading = (async () => {
         await birdnet;
+        if (this.birdsOnly) return this._setStatus({ state: 'ready' });
         const m = await getManifest();
         // The same download as loadGeo's (model-store shares it), with its progress
         await fetchAsset(m.geo.model, progress('geo', m.geo.model.size));
@@ -141,6 +143,12 @@ class Detector {
     const weeks = [];
     for (let w = 1; w <= 48; w++) weeks.push((await this.geoPool.run('run', { data: Float32Array.from([lat, lon, w]), dims: [1, 3] })).scores);
     return index => { const k = this.geoIndex.indexOf(index); return k < 0 ? null : weeks.map(s => s[k]); };
+  }
+
+  /** Stop the geomodel's worker to give its memory back. The scores stay; setLocation starts it again. */
+  dropGeo() {
+    this.geoPool?.terminate();
+    this.geoPool = this.geoLoading = null;
   }
 
   clearLocation() {

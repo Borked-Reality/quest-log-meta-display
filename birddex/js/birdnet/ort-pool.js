@@ -17,7 +17,7 @@ export class CancelledError extends Error {
   constructor() { super('cancelled'); this.cancelled = true; }
 }
 
-const SPAWN_TIMEOUT_MS = 120000;   // a worker that has not loaded its model by then is given up
+const SPAWN_TIMEOUT_MS = 300000;   // a worker that has not loaded its model by then is given up
 
 /** The error of a job that never ran: the workers were gone before its turn. `lost` tells it from a job that failed. */
 function lostError(cause) {

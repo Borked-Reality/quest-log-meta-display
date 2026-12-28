@@ -1,4 +1,4 @@
-/* Birddex HUD for Meta Ray-Ban Display. The display adds light: black is see-through. */
+/* BirdAR HUD for Meta Ray-Ban Display. The display adds light: black is see-through. */
 @font-face{font-family:"Chakra Petch";font-weight:700;src:url(fonts/chakra-petch-latin-700-normal.woff2) format("woff2")}
 @font-face{font-family:Figtree;font-weight:600;src:url(fonts/figtree-latin-600-normal.woff2) format("woff2")}
 #hud{--ink:#fff;--dim:#a9bfb4;--hot:#ff5a4a;--r0:#7fe0a8;--r1:#5cc8ff;--r2:#ffd23f;--r3:#ff6fc0;--r:var(--dim);
@@ -69,3 +69,8 @@ img.lost{filter:grayscale(1) brightness(.5)}
 .heard span{margin-left:auto;flex:none;font-size:20px;color:var(--dim)}
 .heard .sing{border-color:#ffd23f}
 #hud .dot{display:inline-block;width:18px;height:18px;margin-left:10px}
+/* Listening on the glasses */
+#scope{height:146px}
+.bar{width:360px;height:12px;border:2px solid var(--r0);border-radius:7px;overflow:hidden;margin:10px 0 14px!important}
+.bar u{display:block;height:100%;background:var(--r0)}
+#scope+.idle h1{margin-top:26px}

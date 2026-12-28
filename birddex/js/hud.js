@@ -1,16 +1,27 @@
-/* Birddex on the glasses. The phone listens and names the birds; this page shows them.
+/* BirdAR on the glasses. Pinch to listen with the glasses' own microphone (own.js). A linked phone can
+   listen instead; both report with the same messages.
    A bird record is [scientific name, name, rarity 0-3 or -1, times heard, dex number (0: not found),
    first heard (unix seconds), photo credit]. */
 (() => {
 "use strict";
-const KEEP = "birddex-link", DEX = "birddex-hud-dex";
+const KEEP = "birddex-link", DEX = "birddex-hud-dex", OWN = "birddex-own";
 const HEARD_S = 120;               // a bird stays on the live screen this long
 const NEW_MS = 9000;               // how long the "New bird" banner stays
+const HERE = document.currentScript.src;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const DEMO = new URLSearchParams(location.search).has("demo") || document.documentElement.hasAttribute("data-demo");
 const L = window.BirdLink;
 const now = () => Date.now() / 1000;
+
+const save = (k, v) => { try { localStorage.setItem(k, v); } catch { /* full or blocked: keep going */ } };
+const kept = k => { try { return localStorage.getItem(k); } catch { return null; } };
+
+/* Listening on the glasses: "" (off), "ask", "load" or "on". `own` stays set once it has worked, and a linked
+   phone is ignored until the wearer switches back on the Sound check screen. */
+let own = kept(OWN) === "1", mic = "", load = ["", 0, ""], trouble = null, note = "", mod = null;
+const scope = document.createElement("canvas"); scope.width = 512; scope.height = 144; scope.className = "call";
+const scopeBox = `<div id="scope"></div>`;
 
 let link = null, live = null, dex = { at: 0, e: [], d: [0, 0] };
 let screen = "live", at = 0, problem = "", fresh = null;   // fresh: { sci, until } while a new bird is celebrated
@@ -30,7 +41,7 @@ function lead() {
   if (!list.length) return "";
   const star = fresh && list.find(b => b[0][0] === fresh.sci);
   const top = star || list[0], r = top[0], rest = list.filter(b => b !== top).slice(0, 2);
-  if (!star) return `${call.text ? `<canvas id="call" class="call" width="512" height="132"></canvas>` : ""}<div class="heard">${list.slice(0, call.text ? 3 : 4).map((b, i) =>
+  if (!star) return `${mic ? scopeBox : call.text ? `<canvas id="call" class="call" width="512" height="132"></canvas>` : ""}<div class="heard">${list.slice(0, call.text ? 3 : 4).map((b, i) =>
     `<div class="${tier(b[0])} ${i ? "" : "top"} ${now() - b[2] < 12 ? "sing" : ""}"><i class="mini">${pic(b[0], 100)}</i><div><b class="clip1">${esc(b[0][1])}${Birds.dot(b[0][2])}</b><em>${found(b[0]) ? esc(Birds.RARITY[b[0][2]] || numbered(b[0])) : "Maybe"}</em></div><span>${ago(b[2])}</span></div>`).join("")}</div>`;
   return `<div class="${tier(r)} ${star ? "new" : ""}"><div class="lead"><div class="pic">${pic(r, 170)}</div><div>
     ${star ? `<div class="no flag">New bird!</div>` : ""}<div class="no">${found(r) ? numbered(r) : "Maybe"}</div>
@@ -41,17 +52,21 @@ function lead() {
 const say = (art, h, p) => `<div class="idle">${art}<h1>${h}</h1><p>${p}</p></div>`;
 const wave = `<div class="wave">${Array.from({ length: 13 }, (_, i) => `<i style="--i:${i * 1.7 % 7}"></i>`).join("")}</div>`;
 function home() {
-  if (!link && !DEMO) return say(Birds.svg("Robin", 170), "Not linked yet", "On your phone, open Birddex and tap Add to my glasses.");
+  if (mic === "ask") return say(Birds.svg("Owl", 160), "Allow the microphone", "BirdAR listens for birds. The sound stays on your glasses.");
+  if (mic === "load") return `${scopeBox}<div class="idle"><h1>${esc(load[0])}…</h1><div class="bar"><u style="width:${Math.round(load[1] * 100)}%"></u></div><p>${esc(load[2]) || "&nbsp;"}</p></div>`;
+  if (trouble) return say(Birds.svg("Owl", 160), esc(trouble[0]), esc(trouble[1]));
   const up = lead();
   if (up) return up;
-  if (!live || !live.on || now() - live.at > 900) return say(Birds.svg("Owl", 160), "Phone isn't listening", "Open Birddex on your phone and tap Start listening.");
+  if (mic) return `${scopeBox}<div class="idle"><h1>Listening…</h1><p>${dex.d[1] ? `${dex.d[0]} of ${dex.d[1]} local birds found` : "Birds show up here when they sing."}</p></div>`;
+  if (!DEMO && (own || !link)) return say(Birds.svg("Robin", 170), "Hear the birds", "Pinch to listen with your glasses.");
+  if (!live || !live.on || now() - live.at > 900) return say(Birds.svg("Robin", 170), "Hear the birds", "Pinch to listen with your glasses, or start it on your phone.");
   return say(wave, "Listening…", dex.d[1] ? `${dex.d[0]} of ${dex.d[1]} local birds found` : "Birds show up here when they sing.");
 }
 const PER = 6;
 function grid() {
-  if (!dex.e.length) return say(Birds.svg("Owl", 160), "Birddex is empty", "Start listening on your phone to load the birds near you.");
+  if (!dex.e.length) return say(Birds.svg("Owl", 160), "No birds yet", "Start listening to load the birds near you.");
   const p = Math.floor(at / PER) * PER;
-  return `<div class="tally"><h1>Birddex</h1><span>${dex.d[0]} of ${dex.d[1]} local birds found</span></div><div class="grid">${dex.e.slice(p, p + PER).map((r, i) =>
+  return `<div class="tally"><h1>My birds</h1><span>${dex.d[0]} of ${dex.d[1]} local birds found</span></div><div class="grid">${dex.e.slice(p, p + PER).map((r, i) =>
     `<div class="cell ${found(r) ? "" : "lostc"} ${p + i === at ? "on" : ""}"><div class="p">${pic(r, 104)}</div><span class="clip2">${esc(r[1])}</span></div>`).join("")}</div>`;
 }
 function detail() {
@@ -60,6 +75,15 @@ function detail() {
     <p class="rare">${esc(Birds.RARITY[r[2]] || "No local data")}</p></div></div><h1 class="name clip1 ${r[1].length > 19 ? "long" : ""}">${esc(r[1])}</h1><p class="sci clip1"><i>${esc(r[0])}</i></p>
     <div class="also">
     ${found(r) ? `<div>First heard<span>${day(r[5])}</span></div><div>Times heard<span>${r[3]}</span></div>` : "<div>Listen out for this one.</div>"}${r[6] ? `<p class="credit clip1">Photo: ${esc(r[6])}</p>` : ""}</div></div>`;
+}
+
+/* What the glasses' microphone and the recognition are doing. */
+function check() {
+  const f = mod && mod.facts, line = (a, b) => `<div>${a}<span>${b}</span></div>`;
+  return `<div class="tally"><h1>Sound check</h1></div>${mic === "on" || mic === "load" ? scopeBox : ""}<div class="also">${!f || !f.rate ? "<p>Pinch on the main screen to listen first.</p>" :
+    line("Microphone", mic ? "On" : "Off") + line("Its noise filter", f.filter == null ? "Unknown" : f.filter ? "On" : "Off") +
+    line("Highest sound heard", f.top ? (f.top / 1000).toFixed(1) + " kHz" : "None yet") +
+    line("Sound checks", f.checks ? `${f.checks}, ${(f.ms / 1000).toFixed(1)} s each` : "Not started")}<p class="credit">Most birds sing between 2 and 8 kHz.</p></div>`;
 }
 
 /* The sound picture of the last bird: sweeps in once when it arrives, then stays. */
@@ -81,20 +105,26 @@ function draw() {
   $("clock").textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const f = $("fresh");
   f.classList.toggle("old", !!problem);
-  f.textContent = problem || (Date.now() - hello < 10000 ? "Phone connected" : "") || (screen === "live" && live && live.on && dex.d[1] ? `${dex.d[0]} of ${dex.d[1]} found` : "");
-  const html = screen === "live" ? home() : screen === "dex" ? grid() : detail();
-  if (html !== drawn) { $("view").innerHTML = html; drawn = html; }   // leave running animations alone
+  f.textContent = problem || note || (Date.now() - hello < 10000 ? "Phone connected" : "") || (mic === "on" || mic === "load" ? "● Mic on" : screen === "live" && live && live.on && dex.d[1] ? `${dex.d[0]} of ${dex.d[1]} found` : "");
+  const html = screen === "live" ? home() : screen === "dex" ? grid() : screen === "check" ? check() : detail();
+  if (html !== drawn) { $("view").innerHTML = html; drawn = html; $("scope")?.append(scope); }   // leave running animations alone
   drawCall();
-  const hint = screen === "live" ? ["", "Birddex ▶"] : screen === "dex" ? ["Pinch: open", dex.e.length ? `${at + 1} of ${dex.e.length}` : ""] : ["Middle pinch: back", "◀ ▶"];
-  $("hints").innerHTML = `<span>${hint[0]}</span><span>${hint[1]}</span>`;
+  const hint = screen === "live" ? [DEMO ? "" : "◀ Check", DEMO ? "" : mic ? "Pinch: stop" : "Pinch: listen", "My birds ▶"] : screen === "check" ? [link && own ? "Pinch: use phone instead" : "", "Back ▶"] : screen === "dex" ? ["Pinch: open", dex.e.length ? `${at + 1} of ${dex.e.length}` : ""] : ["Middle pinch: back", "◀ ▶"];
+  $("hints").innerHTML = hint.map(h => `<span>${h}</span>`).join("");
 }
 
 /* ---- wristband: swipes are arrow keys, index pinch is Enter, middle pinch is Escape ---- */
 function key(k) {
   const n = dex.e.length, go = d => { at = Math.min(Math.max(0, n - 1), Math.max(0, at + d)); };
   if (screen === "live") {
-    if (k !== "ArrowRight" && k !== "Enter") return false;            // Back on the live screen exits the app
-    screen = "dex";
+    if (k === "Enter" && !DEMO) listen();
+    else if (k === "ArrowLeft" && !DEMO) screen = "check";
+    else if (k === "ArrowRight" || k === "Enter") screen = "dex";
+    else return false;                                                // Back on the live screen exits the app
+  } else if (screen === "check") {
+    if (k === "Enter" && link && own) { mod?.stop(); trouble = null; own = false; save(OWN, "0"); dex = { at: 0, e: [], d: [0, 0] }; live = null; connect(); }
+    else if (k !== "ArrowRight" && k !== "Escape") return false;
+    screen = "live";
   } else if (k === "Escape") screen = screen === "detail" ? "dex" : "live";
   else if (screen === "dex") {
     if (k === "ArrowLeft" && at === 0) screen = "live";
@@ -112,7 +142,29 @@ function key(k) {
 }
 addEventListener("keydown", e => { if (key(e.key)) e.preventDefault(); });
 
-/* ---- messages from the phone ---- */
+/* ---- listening on the glasses ---- */
+async function listen() {
+  if (mic) { if (mod) mod.stop(); return; }
+  mic = "ask"; trouble = null; note = "";
+  try {
+    mod = mod || await import(new URL("own.js", HERE).href);
+    if (document.hidden) { mic = ""; return; }
+    await mod.start(scope, m => { if (own) { take(m, false); draw(); } }, (kind, ...x) => {
+      if (kind === "note") note = x[0];
+      else {
+        mic = kind === "off" ? "" : kind;
+        if (kind === "off") trouble = x[0] || null;
+        if (kind === "load") {
+          load = x;
+          if (!own) { own = true; save(OWN, "1"); drop(); dex = { at: 0, e: [], d: [0, 0] }; live = null; call = { text: "", from: 0 }; }   // the microphone works
+        }
+      }
+      draw();
+    });
+  } catch (e) { console.error(e); mic = ""; trouble = ["Couldn't load listening", "Check your signal, then pinch to try again."]; draw(); }
+}
+
+/* ---- messages from the phone, or from own.js ---- */
 let parts = null;
 function take(m, replay) {
   if (m.k === "now") {
@@ -122,7 +174,7 @@ function take(m, replay) {
     for (const b of m.b) {
       const i = dex.e.findIndex(r => r[0] === b[0][0]);
       if (i >= 0) dex.e[i] = b[0]; else dex.e.unshift(b[0]);
-      if (b[3] && !replay && now() - b[2] < HEARD_S && !(fresh && fresh.sci === b[0][0])) { fresh = { sci: b[0][0], until: Date.now() + NEW_MS }; screen = "live"; }
+      if (b[3] && !replay && now() - b[2] < HEARD_S && !(fresh && fresh.sci === b[0][0])) { fresh = { sci: b[0][0], until: Date.now() + NEW_MS }; if (screen !== "check") screen = "live"; }
     }
   } else if (m.k === "dex") {
     if (m.at < dex.at) return;
@@ -132,7 +184,7 @@ function take(m, replay) {
     dex = { at: m.at, e: parts.got.flat(), d: m.d }; parts = null;
   } else if (m.k === "hi") { if (!replay) hello = Date.now(); return; }
   else return;
-  try { localStorage.setItem(DEX, JSON.stringify(dex)); } catch { /* full or blocked: keep going */ }
+  save(DEX, JSON.stringify(dex));
 }
 
 let es = null, since = "12h", seen = new Set(), retry = 0;
@@ -142,7 +194,7 @@ async function receive(line, replay) {
   try { take(await L.open(link.k, line.message), replay); } catch { /* not ours, or damaged */ }
 }
 async function connect() {
-  if (DEMO || !link || es || document.hidden) return;
+  if (DEMO || own || !link || es || document.hidden) return;
   const mine = es = { close() {} };
   try {
     // Catch up first, so old birds are not announced as new
@@ -213,7 +265,11 @@ if (DEMO) {
   link = L.fromHash();
   try { if (L.valid(link)) localStorage.setItem(KEEP, JSON.stringify(link)); else link = JSON.parse(localStorage.getItem(KEEP)); } catch { /* keep the link from the address */ }
   if (!L.valid(link)) link = null;
-  try { const d = JSON.parse(localStorage.getItem(DEX)); if (link && d && d.e) dex = d; } catch { /* start empty */ }
+  try { const d = JSON.parse(localStorage.getItem(DEX)); if ((link || own) && d && d.e) dex = d; } catch { /* start empty */ }
+}
+if (kept("birddex-trying")) {
+  try { localStorage.removeItem("birddex-trying"); } catch { /* blocked */ }
+  trouble = ["BirdAR closed last time", "It stopped while starting bird recognition, so your glasses may be short on memory. Pinch to try again."];
 }
 draw(); connect();
 })();

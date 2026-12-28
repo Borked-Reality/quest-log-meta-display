@@ -28,7 +28,8 @@ async function init(msg) {
   config = msg.config || {};
   session = await ort.InferenceSession.create(new Uint8Array(msg.model), {
     executionProviders: ['wasm'],
-    graphOptimizationLevel: 'all',
+    graphOptimizationLevel: config.graphOptimizationLevel || 'all',
+    ...config.sessionOptions,
     // Session config entries of the model's (manifest), such as the geomodel's
     // session.disable_quant_qdq
     ...(config.sessionConfig && { extra: config.sessionConfig }),

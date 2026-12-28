@@ -6,16 +6,17 @@ export const SR = 32000;
 const LOSS_WINDOW_MS = 120000, LOSS_MAX = 3;
 
 class V3Service {
-  constructor() { this.ready = null; this.pool = null; this.losses = []; this.onDead = null; }
+  constructor() { this.ready = null; this.pool = null; this.losses = []; this.onDead = null; this.onStart = null; }
 
   ensure(onProgress) {
     if (!this.ready) {
       this.ready = (async () => {
         const m = (await getManifest()).v3;
         const model = await fetchAsset(m.model, onProgress);
+        this.onStart?.();
         const pool = new OrtPool({ name: 'birdnet-v3', size: 1, retireOnError: true });
         pool.addEventListener('lost', () => this._replace());
-        await pool.start(model, { input: m.input, output: m.output });
+        await pool.start(model, { input: m.input, output: m.output, graphOptimizationLevel: m.graphOptimizationLevel, sessionOptions: m.sessionOptions });
         this.pool = pool;
       })();
       this.ready.catch(() => { this.ready = null; });

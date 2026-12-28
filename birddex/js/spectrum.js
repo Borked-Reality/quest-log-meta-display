@@ -59,5 +59,30 @@ function paint(canvas, text, part = 1) {
   g.drawImage(small, 0, 0, canvas.width, canvas.height);
   if (part < 1) { g.fillStyle = "#fff"; g.fillRect(part * canvas.width - 2, 0, 3, canvas.height); }
 }
-window.Spectrum = { COLS, ROWS, LOW, HIGH, SHADES, levels, print, paint, ok: t => typeof t === "string" && t.length === COLS * ROWS && /^[0-9a-f]+$/.test(t) };
+/* The scrolling sound picture, newest on the right: returns a function that adds one column of levels.
+   Brightness follows how far a sound rises above what is usual at its pitch, scaled to the loudest recent
+   sound. The function returns that rise for each pitch. */
+function scroller(c, step) {
+  const g = c.getContext("2d");
+  let usual = null, top = 20, warm = 0;
+  g.clearRect(0, 0, c.width, c.height);
+  return v => {
+    const R = v.length, h = c.height / R;
+    usual = usual || Float32Array.from(v);
+    g.drawImage(c, -step, 0);
+    let peak = 0;
+    for (let r = 0; r < R; r++) {
+      usual[r] += Math.min(6, v[r] - usual[r]) * (warm < 20 ? .2 : .03);
+      v[r] -= usual[r] + 3; if (v[r] > peak) peak = v[r];
+    }
+    warm++; top = Math.max(18, peak, top * .99);
+    for (let r = 0; r < R; r++) {
+      const [a, b, d] = SHADES[Math.min(15, Math.max(0, Math.round(v[r] / top * 15)))];
+      g.fillStyle = `rgb(${a},${b},${d})`;
+      g.fillRect(c.width - step, c.height - (r + 1) * h, step, h + 1);
+    }
+    return v;
+  };
+}
+window.Spectrum = { COLS, ROWS, LOW, HIGH, SHADES, levels, print, paint, scroller, ok: t => typeof t === "string" && t.length === COLS * ROWS && /^[0-9a-f]+$/.test(t) };
 })();

@@ -49,7 +49,7 @@ async function prune(manifest) {
   const listed = new Set();
   const walk = value => {
     if (!value || typeof value !== 'object') return;
-    if (typeof value.path === 'string' && value.sha256) listed.add(new URL(`${CONFIG.models}${value.path}`, location.href).pathname);
+    if (typeof value.path === 'string' && value.sha256) for (const p of [value.path, ...(value.parts || [])]) listed.add(new URL(`${CONFIG.models}${p}`, location.href).pathname);
     Object.values(value).forEach(walk);
   };
   walk(manifest);
@@ -61,7 +61,7 @@ async function prune(manifest) {
   }
 }
 
-const assetUrl = entry => `${CONFIG.models}${entry.path}?v=${entry.sha256.slice(0, 12)}`;
+const assetUrl = (entry, path = entry.path) => `${CONFIG.models}${path}?v=${entry.sha256.slice(0, 12)}`;
 
 async function openCache() {
   try {
@@ -82,7 +82,8 @@ export async function isCached(entry) {
   const cache = await openCache();
   if (!cache) return false;
   try {
-    return !!(await cache.match(assetUrl(entry)));
+    for (const p of entry.parts || [entry.path]) if (!(await cache.match(assetUrl(entry, p)))) return false;
+    return true;
   } catch {
     return false;
   }
@@ -98,7 +99,7 @@ export function fetchAsset(entry, onProgress) {
   let job = inflight.get(url);
   if (!job) {
     job = { listeners: new Set(), promise: null };
-    job.promise = download(entry, url, p => job.listeners.forEach(fn => fn(p)))
+    job.promise = (entry.parts ? downloadParts : download)(entry, url, p => job.listeners.forEach(fn => fn(p)))
       .finally(() => inflight.delete(url));
     inflight.set(url, job);
   }
@@ -109,6 +110,35 @@ export function fetchAsset(entry, onProgress) {
 export async function fetchJson(entry, onProgress) {
   const buffer = await fetchAsset(entry, onProgress);
   return JSON.parse(new TextDecoder().decode(buffer));
+}
+
+/* A file cut in parts (BirdAR's glasses models): each part is kept as it arrives, so a
+   download that stops, say because the display turned off, goes on from the last part. */
+async function downloadParts(entry, _, report) {
+  const cache = await openCache(), out = new Uint8Array(entry.size);
+  let at = 0, cached = true;
+  for (const p of entry.parts) {
+    const url = assetUrl(entry, p);
+    let res = await cache?.match(url).catch(() => null);
+    if (!res) {
+      cached = false;
+      for (let go = 0; ; go++) {
+        try { res = await fetch(url); if (res.ok) break; throw new Error(`${p}: HTTP ${res.status}`); }
+        catch (err) { if (go >= 4) throw err; await new Promise(ok => setTimeout(ok, 1000 * 2 ** go)); }
+      }
+      try { await cache?.put(url, res.clone()); } catch { /* quota: keep working without the cache */ }
+    }
+    const part = new Uint8Array(await res.arrayBuffer());
+    if (at + part.length > out.length) throw new Error(`${p}: unexpected size`);
+    out.set(part, at); at += part.length;
+    report({ loaded: at, total: entry.size, cached });
+  }
+  const hash = await sha256Hex(out.buffer);
+  if (at !== entry.size || (hash && hash !== entry.sha256)) {
+    for (const p of entry.parts) await cache?.delete(assetUrl(entry, p)).catch(() => {});
+    throw new Error(`${entry.path}: the download was damaged, please try again`);
+  }
+  return out.buffer;
 }
 
 async function download(entry, url, report) {
