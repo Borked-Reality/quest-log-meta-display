@@ -11,8 +11,6 @@ It's a plain **HTML + CSS + JavaScript** web app with no frameworks, no build
 step, no npm, and no backend. It's designed for the glasses' **600×600** display
 and **Meta Neural Band** gestures.
 
-**Also in this repo:** [`birddex/`](birddex/README.md), BirdAR, a separate bird identifier app for the same glasses.
-
 ---
 
 ## Run it
