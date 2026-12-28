@@ -272,6 +272,13 @@ $("copy").onclick = async () => {
   setTimeout(() => { $("copy").textContent = "Copy glasses link"; }, 2500);
 };
 
+$("ping").onclick = async () => {
+  $("ping").disabled = true; relay = "Sending…"; drawLink();
+  try { relay = await post({ k: "hi", at: Date.now() / 1000 }) === "ok" ? "Sent. With Birddex open on your glasses, you should see \"Phone connected\" there." : "Today's message limit to the glasses is used up. Try again tomorrow."; }
+  catch (e) { relay = e.status === 429 ? "The message service is busy. Try again in a minute." : "Couldn't reach ntfy.sh, which carries birds to your glasses. Check your signal, then try again. Birds still count here."; }
+  $("ping").disabled = false; drawLink();
+};
+
 /* ---------------- place ---------------- */
 async function locate() {
   let p = null;

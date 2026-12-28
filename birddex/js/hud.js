@@ -73,7 +73,7 @@ function drawCall() {
   if (part < 1) sweep = setTimeout(drawCall, 50);
 }
 
-let drawn = "";
+let drawn = "", hello = 0;
 function draw() {
   if (fresh && Date.now() > fresh.until) fresh = null;
   if (at >= dex.e.length) at = 0;
@@ -81,7 +81,7 @@ function draw() {
   $("clock").textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const f = $("fresh");
   f.classList.toggle("old", !!problem);
-  f.textContent = problem || (screen === "live" && live && live.on && dex.d[1] ? `${dex.d[0]} of ${dex.d[1]} found` : "");
+  f.textContent = problem || (Date.now() - hello < 10000 ? "Phone connected" : "") || (screen === "live" && live && live.on && dex.d[1] ? `${dex.d[0]} of ${dex.d[1]} found` : "");
   const html = screen === "live" ? home() : screen === "dex" ? grid() : detail();
   if (html !== drawn) { $("view").innerHTML = html; drawn = html; }   // leave running animations alone
   drawCall();
@@ -130,7 +130,8 @@ function take(m, replay) {
     parts.got[m.i] = m.e;
     if (parts.got.filter(Boolean).length < m.n) return;
     dex = { at: m.at, e: parts.got.flat(), d: m.d }; parts = null;
-  } else return;
+  } else if (m.k === "hi") { if (!replay) hello = Date.now(); return; }
+  else return;
   try { localStorage.setItem(DEX, JSON.stringify(dex)); } catch { /* full or blocked: keep going */ }
 }
 
